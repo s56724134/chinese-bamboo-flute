@@ -46,9 +46,6 @@ def test_bpm_is_rounded():
 @pytest.mark.parametrize(
     ("notes", "reason"),
     [
-        ((Note(C5 + 12, 0, 1),), "八度"),
-        ((Note(C5 - 1, 0, 1),), "八度"),
-        ((Note(C5 + 1, 0, 1),), "升降"),
         ((Note(C5, 0, Fraction(1, 2)),), "時值"),
         ((Note(C5, 1, 1),), "休止符"),
         ((Note(C5, 0, 1),), "休止符"),  # 小節未填滿
@@ -59,9 +56,71 @@ def test_unsupported_notation_is_reported(notes, reason):
         to_jianpu_ly(make_score(notes))
 
 
+# --- 音高記譜（1 = C，中音區 C5～B5） ---------------------------------------
+
+
+def jianpu_words(*pitches, **overrides):
+    """把音高排成連續四分音符（4/4，用 C5 補滿小節），回傳前 len(pitches) 個簡譜字。"""
+    padded = list(pitches) + [C5] * (-len(pitches) % 4)
+    notes = tuple(Note(p, i, 1) for i, p in enumerate(padded))
+    middle_octave = overrides.pop("middle_octave", 5)
+    body = to_jianpu_ly(make_score(notes, **overrides), middle_octave).splitlines()[-1]
+    return [w for w in body.split() if w != "|"][: len(pitches)]
+
+
+def test_one_octave_up_gets_one_dot_above():
+    assert jianpu_words(84) == ["1'"]  # C6
+
+
+def test_two_octaves_up_gets_two_dots_above():
+    assert jianpu_words(98) == ["2''"]  # D7
+
+
+def test_one_octave_down_gets_one_dot_below():
+    assert jianpu_words(67) == ["5,"]  # G4
+
+
+@pytest.mark.parametrize(
+    ("pitch", "expected"),
+    [(73, "#1"), (75, "#2"), (78, "#4"), (80, "#5"), (82, "b7")],  # C#5 D#5 F#5 G#5 Bb5
+)
+def test_accidentals_follow_fixed_spelling_rule(pitch, expected):
+    # 使用者確認的規則：#1、#2、#4、#5 用升記號，只有 7 降半音寫作 b7。
+    assert jianpu_words(pitch) == [expected]
+
+
+@pytest.mark.parametrize(("pitch", "expected"), [(90, "#4'"), (70, "b7,")])  # F#6、Bb4
+def test_accidental_combines_with_octave_dots(pitch, expected):
+    assert jianpu_words(pitch) == [expected]
+
+
+def test_tongyin_of_g_dizi_with_tongyin_2_is_unmarked_2():
+    # 預設八度基準：G 調梆笛筒音作 2，筒音 D5 寫作不加點的 2（待使用者在 06 確認）
+    assert jianpu_words(74) == ["2"]
+
+
+def test_middle_octave_is_an_explicit_setting():
+    notes = tuple(Note(C5, i, 1) for i in range(4))
+    text = to_jianpu_ly(make_score(notes), middle_octave=4)
+    assert text.splitlines()[-1] == "1' 1' 1' 1' |"
+
+
+def test_e4_is_low_3_with_default_middle_register():
+    # 預設中音區為 C5～B5，所以 E4 低一個八度
+    assert jianpu_words(64) == ["3,"]
+
+
+def test_degrees_follow_a_non_c_score_key():
+    # G 調梆笛筒音作 5 → 1 = G；中音區設為 G4～F#5
+    assert jianpu_words(67, 71, 78, 79, tongyin=5, middle_octave=4) == ["1", "3", "7", "1'"]
+
+
 @pytest.mark.skipif(shutil.which("lilypond") is None, reason="需要 LilyPond（請在開發容器內執行）")
 def test_render_pdf_smoke(tmp_path):
-    pdf = render_pdf(make_score(melody([1, 2, 3, 4, 5, 5, 6, 5])), tmp_path / "score.pdf")
+    # 含高低八度點與升降記號，確認 jianpu-ly 與 LilyPond 都接受這些寫法
+    pitches = [67, 70, 72, 74, 73, 75, 78, 80, 84, 90, 98, 72]
+    score = make_score(tuple(Note(p, i, 1) for i, p in enumerate(pitches)))
+    pdf = render_pdf(score, tmp_path / "score.pdf")
     assert pdf.read_bytes().startswith(b"%PDF")
     assert not (tmp_path / "score.midi").exists()
 

@@ -1,7 +1,7 @@
 """簡譜渲染：樂譜 → jianpu-ly 文字 → LilyPond PDF。
 
-目前支援的範圍：四分音符、中音區、無升降記號、音符從第 0 拍起連續不間斷、
-每小節填滿。其他記譜（八度點、升降記號、其他時值、休止符、跨小節連音線）
+目前支援的範圍：任意音高（高低八度點、升降記號）；四分音符、音符從第 0 拍起
+連續不間斷、每小節填滿。其他節奏記譜（其他時值、休止符、跨小節連音線）
 會擲出 UnsupportedNotation，之後再逐步加入。
 """
 
@@ -12,13 +12,18 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-from dizi_score.score import MAJOR_SCALE_OFFSETS, Note, Score
+from dizi_score.score import Note, Score
 
 # 不加點的中音區：譜調的 1 位於第幾個八度（科學音高記號，C4 = 中央 C）。
 # G 調梆笛筒音作 2 時為 C5～B5，筒音 D5 寫作不加點的 2。（待使用者確認）
 DEFAULT_MIDDLE_OCTAVE = 5
 
-_DEGREE_BY_OFFSET = {offset: degree for degree, offset in MAJOR_SCALE_OFFSETS.items()}
+# 相對於 1 的半音數 → 簡譜音級（含升降記號），12 個半音都有寫法。
+# 升降記號固定規則（使用者確認）：#1、#2、#4、#5 用升記號，7 降半音寫作 b7。
+_DEGREE_BY_OFFSET = {
+    0: "1", 1: "#1", 2: "2", 3: "#2", 4: "3", 5: "4",
+    6: "#4", 7: "5", 8: "#5", 9: "6", 10: "b7", 11: "7",
+}
 
 
 class UnsupportedNotation(NotImplementedError):
@@ -35,15 +40,12 @@ def _middle_one_pitch(score: Score, middle_octave: int) -> int:
 
 
 def _note_word(note: Note, score: Score, middle_octave: int) -> str:
-    offset = note.pitch - _middle_one_pitch(score, middle_octave)
-    if not 0 <= offset < 12:
-        raise UnsupportedNotation(f"音高 {note.pitch} 不在中音區（尚未支援八度點）")
-    degree = _DEGREE_BY_OFFSET.get(offset)
-    if degree is None:
-        raise UnsupportedNotation(f"音高 {note.pitch} 需要升降記號（尚未支援）")
+    octave, offset = divmod(note.pitch - _middle_one_pitch(score, middle_octave), 12)
+    degree = _DEGREE_BY_OFFSET[offset]
     if note.duration != 1:
         raise UnsupportedNotation(f"時值 {note.duration} 拍（目前只支援四分音符）")
-    return str(degree)
+    dots = "'" * octave if octave > 0 else "," * -octave
+    return f"{degree}{dots}"
 
 
 def to_jianpu_ly(score: Score, middle_octave: int = DEFAULT_MIDDLE_OCTAVE) -> str:
