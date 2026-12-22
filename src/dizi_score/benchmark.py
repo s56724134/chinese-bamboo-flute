@@ -2,6 +2,7 @@
 
     python -m dizi_score.benchmark human-ceiling   # 標記者 2 對標記者 1：人類一致程度的上限
     python -m dizi_score.benchmark basic-pitch     # Basic Pitch 對兩位標記者
+    python -m dizi_score.benchmark pyin            # pYIN（f0 曲線經切音）對兩位標記者
     python -m dizi_score.benchmark all             # 人類上限與所有辨識方法放在同一份報告
 
 報告寫到 output/reports/；各方法的辨識結果另存到 output/transcriptions/<方法>/，供診斷。
@@ -44,6 +45,7 @@ def run_transcriber(transcriber: Transcriber, root: Path = vocadito.DEFAULT_ROOT
     """每段辨識一次並計時，再分別以兩位標記者的參考譜評分。
 
     計時不含模型載入；正式計時前先用第一段暖機一次，避免第一段包含初始化時間。
+    計時包含把原始輸出存到 output/transcriptions/（只是寫一個小 CSV，可忽略）。
     """
     output_dir = TRANSCRIPTION_DIR / _slug(transcriber.name)
     transcriber.transcribe(vocadito.audio_path(vocadito.EVALUATION_TRACKS[0], root))  # 暖機
@@ -51,9 +53,8 @@ def run_transcriber(transcriber: Transcriber, root: Path = vocadito.DEFAULT_ROOT
     for track in vocadito.EVALUATION_TRACKS:
         audio = vocadito.audio_path(track, root)
         started = time.perf_counter()
-        estimate = transcriber.transcribe(audio)
+        estimate = transcriber.transcribe(audio, diagnostics_dir=output_dir)
         seconds = time.perf_counter() - started
-        transcriber.transcribe(audio, diagnostics_dir=output_dir)  # 另跑一次存原始輸出，不計時
         write_note_events(estimate, output_dir / f"{audio.stem}.csv")
         for annotator in (1, 2):
             reference = vocadito.load_note_events(vocadito.annotation_path(track, annotator, root))
@@ -70,8 +71,14 @@ def _basic_pitch() -> Transcriber:
     return BasicPitchTranscriber()
 
 
+def _pyin() -> Transcriber:
+    from dizi_score.transcribers.pyin import PyinTranscriber
+
+    return PyinTranscriber()
+
+
 # 報告名稱 → 建立辨識方法的函式（延後匯入，跑人類上限時不必載入模型）
-TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {"basic-pitch": _basic_pitch}
+TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {"basic-pitch": _basic_pitch, "pyin": _pyin}
 
 
 def _run_named(name: str, root: Path) -> list[TrackResult]:

@@ -82,3 +82,10 @@ def test_basic_pitch_runs_on_dizi_recording():
 
     events = BasicPitchTranscriber().transcribe(DIZI_SMOKE_CLIP)
     assert len(events) >= 10  # 約 20 秒的旋律，至少該有十幾個音
+
+
+@pytest.mark.slow
+def test_pyin_transcribes_synthetic_melody(synthetic_melody):
+    from dizi_score.transcribers.pyin import PyinTranscriber
+
+    assert_transcribes_synthetic_melody(PyinTranscriber(), synthetic_melody)

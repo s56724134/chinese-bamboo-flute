@@ -48,6 +48,16 @@ _Avoid_: 樂譜資料、編譜結果、Stream
 以秒為單位的一個音：開始時間、結束時間與音高。辨識結果與參考譜都以音符事件表示，尚未對齊拍點，因此還不是樂譜。
 _Avoid_: 音符（未說明單位時）、note
 
+## 辨識
+
+**f0 曲線**（F0 Curve）：
+每個時間點的基頻（實際聽到的音高），無聲處沒有值。pYIN、CREPE 這類辨識方法的直接輸出，還不是音符事件。
+_Avoid_: 音高線、pitch track
+
+**切音**（Segmentation）：
+把 f0 曲線切成一個個音符事件的步驟。
+_Avoid_: 分段、note tracking
+
 ## 評估
 
 **參考譜**（Reference Transcription）：
