@@ -3,7 +3,7 @@ from fractions import Fraction
 
 import pytest
 
-from dizi_score.jianpu import UnsupportedNotation, render_pdf, to_jianpu_ly
+from dizi_score.jianpu import render_pdf, to_jianpu_ly
 from dizi_score.score import MAJOR_SCALE_OFFSETS, Note, Score
 
 C5 = 72  # G 調梆笛筒音作 2（1 = C）時，中音區的 1
@@ -41,19 +41,6 @@ def test_score_key_comes_from_tongyin():
 def test_bpm_is_rounded():
     score = make_score(melody([1, 2, 3, 4]), bpm=87.6)
     assert "\n4=88\n" in to_jianpu_ly(score)
-
-
-@pytest.mark.parametrize(
-    ("notes", "reason"),
-    [
-        ((Note(C5, 0, Fraction(1, 2)),), "時值"),
-        ((Note(C5, 1, 1),), "休止符"),
-        ((Note(C5, 0, 1),), "休止符"),  # 小節未填滿
-    ],
-)
-def test_unsupported_notation_is_reported(notes, reason):
-    with pytest.raises(UnsupportedNotation, match=reason):
-        to_jianpu_ly(make_score(notes))
 
 
 # --- 音高記譜（1 = C，中音區 C5～B5） ---------------------------------------
@@ -115,6 +102,108 @@ def test_degrees_follow_a_non_c_score_key():
     assert jianpu_words(67, 71, 78, 79, tongyin=5, middle_octave=4) == ["1", "3", "7", "1'"]
 
 
+# --- 節奏記譜（1 = C） ------------------------------------------------------
+
+D5, E5, G5 = 74, 76, 79
+
+
+def make_notes(*specs):
+    """以 (音高, 起始拍, 時值) 建立音符；拍數可寫成 "1/2" 這類字串。"""
+    return tuple(Note(p, Fraction(o), Fraction(d)) for p, o, d in specs)
+
+
+def jianpu_body(*notes, **overrides):
+    """以 (音高, 起始拍, 時值) 建立樂譜，回傳 jianpu-ly 文字的音符那一行。"""
+    score = make_score(make_notes(*notes), **overrides)
+    return to_jianpu_ly(score).splitlines()[-1]
+
+
+def test_eighth_notes_get_one_underline():
+    notes = [(C5, 0, "1/2"), (D5, "1/2", "1/2"), (E5, 1, 1), (E5, 2, 1), (E5, 3, 1)]
+    assert jianpu_body(*notes) == "q1 q2 3 3 3 |"
+
+
+def test_sixteenth_notes_get_two_underlines():
+    notes = [(C5, 0, "1/4"), (D5, "1/4", "1/4"), (E5, "1/2", "1/4"), (G5, "3/4", "1/4")]
+    notes += [(C5, 1, 1), (C5, 2, 1), (C5, 3, 1)]
+    assert jianpu_body(*notes) == "s1 s2 s3 s5 1 1 1 |"
+
+
+def test_dotted_quarter_and_dotted_eighth():
+    notes = [(C5, 0, "3/2"), (D5, "3/2", "1/2"), (E5, 2, "3/4"), (G5, "11/4", "1/4"), (C5, 3, 1)]
+    assert jianpu_body(*notes) == "1. q2 q3. s5 1 |"
+
+
+@pytest.mark.parametrize(
+    ("notes", "expected"),
+    [
+        ([(C5, 0, 2), (D5, 2, 2)], "1 - 2 - |"),  # 二分音符
+        ([(C5, 0, 3), (D5, 3, 1)], "1 - - 2 |"),  # 附點二分音符
+        ([(C5, 0, 4)], "1 - - - |"),  # 全音符
+    ],
+)
+def test_long_notes_get_extension_dashes(notes, expected):
+    assert jianpu_body(*notes) == expected
+
+
+@pytest.mark.parametrize(
+    ("notes", "expected"),
+    [
+        ([(C5, 0, 1), (D5, 2, 1), (E5, 3, 1)], "1 0 2 3 |"),  # 一拍
+        ([(C5, 0, "1/2"), (D5, 1, 1), (E5, 2, 2)], "q1 q0 2 3 - |"),  # 半拍
+        ([(C5, 0, "3/4"), (D5, 1, 1), (E5, 2, 2)], "q1. s0 2 3 - |"),  # 四分之一拍
+        ([(C5, 0, 1), (D5, 3, 1)], "1 0 0 2 |"),  # 兩拍：每拍一個 0
+        ([(C5, "3/2", "1/2"), (D5, 2, 2)], "0 q0 q1 2 - |"),  # 開頭的休止
+        ([(C5, 0, "1/2"), (D5, 2, 2)], "q1 q0 0 2 - |"),  # 拍子中間開始：先補到拍點
+    ],
+)
+def test_gaps_between_notes_become_rests(notes, expected):
+    assert jianpu_body(*notes) == expected
+
+
+def test_last_bar_is_filled_with_rests():
+    assert jianpu_body((C5, 0, 4), (D5, 4, "3/2")) == "1 - - - | 2. q0 0 0 |"
+
+
+def test_note_across_bar_line_is_split_and_tied():
+    assert jianpu_body((C5, 0, 3), (D5, 3, 2), (E5, 5, 3)) == "1 - - 2 ~ | 2 3 - - |"
+
+
+@pytest.mark.parametrize(
+    ("notes", "expected"),
+    [
+        ([(C5, 0, "5/4"), (D5, "5/4", "3/4"), (E5, 2, 2)], "1 ~ s1 q2. 3 - |"),  # 1¼ 拍
+        ([(C5, 0, "5/2"), (D5, "5/2", "1/2"), (E5, 3, 1)], "1 - ~ q1 q2 3 |"),  # 2½ 拍
+        ([(C5, 0, "1/4"), (D5, "1/4", "7/4"), (E5, 2, 2)], "s1 q2. ~ 2 3 - |"),  # 從拍子中間開始的 1¾ 拍
+    ],
+)
+def test_duration_without_single_symbol_is_split_on_beats_and_tied(notes, expected):
+    assert jianpu_body(*notes) == expected
+
+
+def test_bars_and_ties_follow_2_4_time_signature():
+    assert jianpu_body((C5, 0, 3), time_signature=(2, 4)) == "1 - ~ | 1 0 |"
+
+
+def test_bars_and_ties_follow_3_4_time_signature():
+    assert jianpu_body((C5, 0, 4), time_signature=(3, 4)) == "1 - - ~ | 1 0 0 |"
+
+
+def test_split_pieces_do_not_cross_beats():
+    # 從第 1.5 拍開始的 1¼ 拍：先補到拍點再接附點八分，而不是讓 q2. 跨過第 2 拍
+    notes = [(C5, 0, "3/2"), (D5, "3/2", "5/4"), (E5, "11/4", "5/4")]
+    assert jianpu_body(*notes) == "1. q2 ~ q2. s3 ~ 3 |"
+
+
+def test_rest_across_bar_line_is_split_at_the_bar():
+    notes = [(C5, 0, "7/2"), (D5, "11/2", "1/2")]
+    assert jianpu_body(*notes) == "1 - - ~ q1 q0 | 0 q0 q2 0 0 |"
+
+
+def test_empty_score_is_one_bar_of_rests():
+    assert jianpu_body() == "0 0 0 0 |"
+
+
 @pytest.mark.skipif(shutil.which("lilypond") is None, reason="需要 LilyPond（請在開發容器內執行）")
 def test_render_pdf_smoke(tmp_path):
     # 含高低八度點與升降記號，確認 jianpu-ly 與 LilyPond 都接受這些寫法
@@ -123,6 +212,19 @@ def test_render_pdf_smoke(tmp_path):
     pdf = render_pdf(score, tmp_path / "score.pdf")
     assert pdf.read_bytes().startswith(b"%PDF")
     assert not (tmp_path / "score.midi").exists()
+
+
+RHYTHM_SAMPLE = [  # 減時線、附點、增時線、休止符、跨小節與小節內的連音線
+    (C5, 0, "1/2"), (D5, "1/2", "1/4"), (E5, "3/4", "1/4"), (G5, 1, "3/2"), (C5, "5/2", "3/2"),
+    (D5, 4, "5/4"), (E5, 6, "3/4"), (G5, "27/4", "1/4"), (C5, 7, 3),
+]
+
+
+@pytest.mark.skipif(shutil.which("lilypond") is None, reason="需要 LilyPond（請在開發容器內執行）")
+def test_render_pdf_smoke_with_rhythms(tmp_path):
+    # jianpu-ly 會自行檢查每個小節的拍數，拍數不對時會失敗
+    score = make_score(make_notes(*RHYTHM_SAMPLE))
+    assert render_pdf(score, tmp_path / "rhythm.pdf").read_bytes().startswith(b"%PDF")
 
 
 @pytest.mark.skipif(shutil.which("lilypond") is None, reason="需要 LilyPond（請在開發容器內執行）")
