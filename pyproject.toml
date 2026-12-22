@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "中國笛 AI 自動編譜：從歌曲主旋律產生數字簡譜、MIDI 與示範音檔"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "basic-pitch>=0.4.0",
     "jianpu-ly>=1.891",
     "mir-eval>=0.8.2",
     "pretty-midi>=0.2.11.post0",
+    # resampy 0.4.2（Basic Pitch 限定 <0.4.3）仍匯入 pkg_resources，setuptools 81 起已移除
+    "setuptools<81",
 ]
 
 [dependency-groups]
@@ -18,3 +21,4 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: 需要載入辨識模型的較慢測試（以 -m 'not slow' 略過）"]

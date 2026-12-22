@@ -1,20 +1,29 @@
 """在 vocadito 上執行評分並產出報告。
 
     python -m dizi_score.benchmark human-ceiling   # 標記者 2 對標記者 1：人類一致程度的上限
+    python -m dizi_score.benchmark basic-pitch     # Basic Pitch 對兩位標記者
+    python -m dizi_score.benchmark all             # 人類上限與所有辨識方法放在同一份報告
 
-報告寫到 output/reports/。只使用評分用片段（vocadito.EVALUATION_TRACKS）。
+報告寫到 output/reports/；各方法的辨識結果另存到 output/transcriptions/<方法>/，供診斷。
+只使用評分用片段（vocadito.EVALUATION_TRACKS）。
 """
 
 from __future__ import annotations
 
 import argparse
+import time
+from functools import partial
 from pathlib import Path
+from typing import Callable
 
 from dizi_score import vocadito
 from dizi_score.evaluation import evaluate
+from dizi_score.note_events import write_note_events
 from dizi_score.report import TrackResult, write_report
+from dizi_score.transcription import Transcriber
 
 REPORT_DIR = Path("output/reports")
+TRANSCRIPTION_DIR = Path("output/transcriptions")
 
 
 def human_ceiling(root: Path = vocadito.DEFAULT_ROOT) -> list[TrackResult]:
@@ -31,7 +40,60 @@ def human_ceiling(root: Path = vocadito.DEFAULT_ROOT) -> list[TrackResult]:
     return results
 
 
-TARGETS = {"human-ceiling": human_ceiling}
+def run_transcriber(transcriber: Transcriber, root: Path = vocadito.DEFAULT_ROOT) -> list[TrackResult]:
+    """每段辨識一次並計時，再分別以兩位標記者的參考譜評分。
+
+    計時不含模型載入；正式計時前先用第一段暖機一次，避免第一段包含初始化時間。
+    """
+    output_dir = TRANSCRIPTION_DIR / _slug(transcriber.name)
+    transcriber.transcribe(vocadito.audio_path(vocadito.EVALUATION_TRACKS[0], root))  # 暖機
+    results = []
+    for track in vocadito.EVALUATION_TRACKS:
+        audio = vocadito.audio_path(track, root)
+        started = time.perf_counter()
+        estimate = transcriber.transcribe(audio)
+        seconds = time.perf_counter() - started
+        transcriber.transcribe(audio, diagnostics_dir=output_dir)  # 另跑一次存原始輸出，不計時
+        write_note_events(estimate, output_dir / f"{audio.stem}.csv")
+        for annotator in (1, 2):
+            reference = vocadito.load_note_events(vocadito.annotation_path(track, annotator, root))
+            scores = evaluate(reference, estimate)
+            results.append(
+                TrackResult(track, transcriber.name, vocadito.annotator_name(annotator), scores, seconds)
+            )
+    return results
+
+
+def _basic_pitch() -> Transcriber:
+    from dizi_score.transcribers.basic_pitch import BasicPitchTranscriber  # 載入 TensorFlow，較慢
+
+    return BasicPitchTranscriber()
+
+
+# 報告名稱 → 建立辨識方法的函式（延後匯入，跑人類上限時不必載入模型）
+TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {"basic-pitch": _basic_pitch}
+
+
+def _run_named(name: str, root: Path) -> list[TrackResult]:
+    return run_transcriber(TRANSCRIBERS[name](), root)
+
+
+def _human_ceiling_and_all_transcribers(root: Path) -> list[TrackResult]:
+    results = human_ceiling(root)
+    for name in TRANSCRIBERS:
+        results += _run_named(name, root)
+    return results
+
+
+TARGETS: dict[str, Callable[[Path], list[TrackResult]]] = {
+    "human-ceiling": human_ceiling,
+    **{name: partial(_run_named, name) for name in TRANSCRIBERS},
+    "all": _human_ceiling_and_all_transcribers,
+}
+
+
+def _slug(name: str) -> str:
+    return name.lower().replace(" ", "-")
 
 
 def main() -> None:
@@ -43,7 +105,7 @@ def main() -> None:
     results = TARGETS[args.target](args.root)
     stem = REPORT_DIR / args.target
     write_report(results, stem.with_suffix(".csv"), stem.with_suffix(".md"))
-    print(f"{stem.with_suffix('.md')}（{len(results)} 段）")
+    print(f"{stem.with_suffix('.md')}（{len(results)} 列）")
 
 
 if __name__ == "__main__":

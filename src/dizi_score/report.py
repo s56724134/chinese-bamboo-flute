@@ -80,7 +80,7 @@ def _markdown(rows: list[tuple]) -> str:
         f"第 1 層 sequence_similarity：只比對音高序列（±{PITCH_TOLERANCE_CENTS:g} cents），不看時間。",
         "第 2 層 precision / recall / f_measure：mir_eval note F-measure，"
         f"onset ±{ONSET_TOLERANCE_SECONDS * 1000:g} ms、音高 ±{PITCH_TOLERANCE_CENTS:g} cents、不計 offset。",
-        "reference：參考譜出自哪位標記者。seconds：每段辨識所花的秒數。",
+        "reference：參考譜出自哪位標記者。seconds：每段辨識所花的秒數（不含模型載入）。",
         "",
         "## 平均",
         "",

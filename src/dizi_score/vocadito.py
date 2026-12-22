@@ -48,6 +48,11 @@ def download(root: Path = DEFAULT_ROOT) -> Path:
     return root
 
 
+def audio_path(track: int, root: Path = DEFAULT_ROOT) -> Path:
+    """某段片段的清唱音檔。"""
+    return Path(root) / "Audio" / f"vocadito_{track}.wav"
+
+
 def annotation_path(track: int, annotator: int, root: Path = DEFAULT_ROOT) -> Path:
     """某段片段、某位標記者（1 或 2）的音符標記檔。"""
     return Path(root) / "Annotations" / "Notes" / f"vocadito_{track}_notesA{annotator}.csv"
