@@ -3,7 +3,9 @@ name = "dizi-score"
 version = "0.1.0"
 description = "中國笛 AI 自動編譜：從歌曲主旋律產生數字簡譜、MIDI 與示範音檔"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "jianpu-ly>=1.891",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]

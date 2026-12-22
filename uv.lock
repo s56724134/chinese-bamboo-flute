@@ -15,6 +15,9 @@ wheels = [
 name = "dizi-score"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "jianpu-ly" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -22,6 +25,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "jianpu-ly", specifier = ">=1.891" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
@@ -34,6 +38,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2f
 wheels = [
     { url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl", hash = "sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7", size = 7552, upload-time = "2026-10-06T22:48:36.959Z" },
 ]
+
+[[package]]
+name = "jianpu-ly"
+version = "1.891"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/06/1e7977d050aa2c45a2f28456cf80a5ba078fa01403d44c2d786ff06ed376/jianpu_ly-1.891.tar.gz", hash = "sha256:145a06bc9fc71044a4ead235a1822adc895bb288ebb753dffc1a6ee1647bf63c", size = 57460, upload-time = "2026-10-08T05:36:24.128Z" }
 
 [[package]]
 name = "packaging"
