@@ -11,6 +11,8 @@ docker compose build                              # 建置映像檔（修改 Doc
 docker compose run --rm dev uv run pytest         # 執行測試
 docker compose run --rm dev uv add <套件>          # 新增 Python 套件（更新 pyproject.toml 與 uv.lock）
 docker compose run --rm dev bash                  # 進入容器
+docker compose run --rm dev uv run python -m dizi_score.vocadito                 # 下載評估資料 vocadito
+docker compose run --rm dev uv run python -m dizi_score.benchmark human-ceiling  # 產出評分報告到 output/reports/
 ```
 
 - 專案資料夾掛載在容器的 `/workspace`，以 UID 1000 執行，產生的檔案屬於主機使用者。

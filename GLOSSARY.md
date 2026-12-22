@@ -53,3 +53,11 @@ _Avoid_: 音符（未說明單位時）、note
 **參考譜**（Reference Transcription）：
 某段測試音訊經人工確認的正確音符（音高、起始時間、長度），作為評分的標準答案。
 _Avoid_: ground truth、標準譜、原譜
+
+**標記者**（Annotator）：
+製作參考譜的人。vocadito 每段有兩位標記者，彼此的一致程度就是人類上限。
+_Avoid_: 標註者、annotator（中文敘述時）
+
+**人類上限**（Human Ceiling）：
+以一位標記者的參考譜為準，為另一位標記者評分所得的分數；辨識方法的分數以此為參考上限。
+_Avoid_: 天花板、human baseline
