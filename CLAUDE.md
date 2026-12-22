@@ -2,6 +2,21 @@
 
 專案背景與 MVP 規劃見 `docs/chinese-bamboo-flute-mvp.md`（與 `docs/chinese-bamboo-flute-project.md` 衝突時以 MVP 文件為準）。
 
+## 開發環境
+
+所有 Python 指令都在開發容器內執行（Python 3.11、FFmpeg、LilyPond、uv、GPU），主機不需要安裝 Python 套件。
+
+```bash
+docker compose build                              # 建置映像檔（修改 Dockerfile 後重跑）
+docker compose run --rm dev uv run pytest         # 執行測試
+docker compose run --rm dev uv add <套件>          # 新增 Python 套件（更新 pyproject.toml 與 uv.lock）
+docker compose run --rm dev bash                  # 進入容器
+```
+
+- 專案資料夾掛載在容器的 `/workspace`，以 UID 1000 執行，產生的檔案屬於主機使用者。
+- `.venv/` 建在專案資料夾內，不進版控；uv 快取放在名為 `uv-cache` 的 Docker volume。
+- 正式程式碼放在 `src/dizi_score/`，測試放在 `tests/`；實驗腳本放在 `poc/`。
+
 ## Agent skills
 
 ### Issue tracker

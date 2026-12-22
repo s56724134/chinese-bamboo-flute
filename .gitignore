@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 評估資料以下載腳本取得，不進版控；有版權的歌曲只放在本機
+data/eval/
+data/private/
+
+# 產出物
+output/

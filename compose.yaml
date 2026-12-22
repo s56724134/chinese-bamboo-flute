@@ -1,0 +1,15 @@
+services:
+  dev:
+    build: .
+    image: dizi-score-dev
+    user: "1000:1000"
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - uv-cache:/home/dev/.cache/uv
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+
+volumes:
+  uv-cache:
