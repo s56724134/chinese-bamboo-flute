@@ -7,7 +7,7 @@ from pathlib import Path
 import librosa
 
 from dizi_score.note_events import NoteEvent
-from dizi_score.segmentation import F0Curve, SegmentationParams, segment, write_f0_curve
+from dizi_score.segmentation import F0Curve, SegmentationParams, segment_with_diagnostics
 
 SAMPLE_RATE = 22050
 HOP_LENGTH = 256  # 約 11.6 ms 一個點
@@ -29,7 +29,5 @@ class PyinTranscriber:
 
     def transcribe(self, audio_path: Path, diagnostics_dir: Path | None = None) -> list[NoteEvent]:
         curve = self.f0_curve(audio_path)
-        if diagnostics_dir is not None:
-            write_f0_curve(curve, Path(diagnostics_dir) / f"{Path(audio_path).stem}.f0.csv")
-        return segment(curve, self.params)
+        return segment_with_diagnostics(curve, self.params, audio_path, diagnostics_dir)
 

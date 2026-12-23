@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from dizi_score.note_events import NoteEvent
@@ -89,3 +90,37 @@ def test_pyin_transcribes_synthetic_melody(synthetic_melody):
     from dizi_score.transcribers.pyin import PyinTranscriber
 
     assert_transcribes_synthetic_melody(PyinTranscriber(), synthetic_melody)
+
+
+@pytest.mark.slow
+@pytest.mark.gpu
+def test_crepe_transcribes_synthetic_melody_on_gpu(synthetic_melody):
+    from dizi_score.transcribers.crepe import CrepeTranscriber
+
+    transcriber = CrepeTranscriber()
+    assert transcriber.device == "cuda"
+    assert_transcribes_synthetic_melody(transcriber, synthetic_melody)
+
+
+@pytest.mark.slow
+def test_crepe_gives_the_same_result_every_run(synthetic_melody):
+    # 報告必須能重現；torchcrepe 內建的解碼會加隨機雜訊
+    from dizi_score.transcribers.crepe import CrepeTranscriber
+
+    path, _ = synthetic_melody
+    first = CrepeTranscriber().estimate(path)
+    second = CrepeTranscriber().estimate(path)
+    assert first.frequencies.tolist() == second.frequencies.tolist()
+
+
+@pytest.mark.slow
+def test_crepe_pitch_is_finer_than_its_20_cent_bins(synthetic_melody):
+    # CREPE 每格 20 cents；C4 落在兩格之間，局部加權平均應把誤差壓到幾 cents 以內
+    from dizi_score.note_events import hz_to_midi
+    from dizi_score.transcribers.crepe import CrepeTranscriber
+
+    path, _ = synthetic_melody
+    output = CrepeTranscriber().estimate(path)
+    during_c4 = (output.times > 0.2) & (output.times < 0.5)
+    cents_error = 100 * (np.median([hz_to_midi(f) for f in output.frequencies[during_c4]]) - 60)
+    assert abs(cents_error) < 3

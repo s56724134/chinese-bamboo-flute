@@ -45,6 +45,15 @@ def write_f0_curve(curve: F0Curve, path: Path) -> None:
             writer.writerow((round(float(time), 4), "" if np.isnan(frequency) else round(float(frequency), 2)))
 
 
+def segment_with_diagnostics(
+    curve: F0Curve, params: SegmentationParams, audio_path: Path, diagnostics_dir: Path | None
+) -> list[NoteEvent]:
+    """f0 型辨識方法的共同收尾：需要時把 f0 曲線存成 <音檔名>.f0.csv，再切音。"""
+    if diagnostics_dir is not None:
+        write_f0_curve(curve, Path(diagnostics_dir) / f"{Path(audio_path).stem}.f0.csv")
+    return segment(curve, params)
+
+
 @dataclass(frozen=True)
 class SegmentationParams:
     # 短於此長度的片段丟掉。0.08 為在調參用片段上以 pYIN 掃描所得（0.03～0.2 秒），見 poc/tune_segmentation.py

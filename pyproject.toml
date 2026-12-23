@@ -10,6 +10,9 @@ dependencies = [
     "pretty-midi>=0.2.11.post0",
     # resampy 0.4.2（Basic Pitch 限定 <0.4.3）仍匯入 pkg_resources，setuptools 81 起已移除
     "setuptools<81",
+    "torch==2.6.*",
+    "torchaudio==2.6.*",
+    "torchcrepe>=0.0.24",
 ]
 
 [dependency-groups]
@@ -21,4 +24,17 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: 需要載入辨識模型的較慢測試（以 -m 'not slow' 略過）"]
+markers = [
+    "slow: 需要載入辨識模型的較慢測試（以 -m 'not slow' 略過）",
+    "gpu: 需要 NVIDIA GPU 的測試（以 -m 'not gpu' 略過）",
+]
+
+# PyTorch 從官方 CUDA 12.4 來源安裝：主機顯示卡驅動 555 只支援到 CUDA 12.5，PyPI 預設的 CUDA 13 版無法使用 GPU
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+torchaudio = { index = "pytorch-cu124" }

@@ -13,7 +13,7 @@ docker compose run --rm dev uv add <套件>          # 新增 Python 套件（�
 docker compose run --rm dev bash                  # 進入容器
 docker compose run --rm dev uv run python -m dizi_score.vocadito                 # 下載評估資料 vocadito
 docker compose run --rm dev uv run python -m dizi_score.benchmark all            # 人類上限加所有辨識方法的評分報告，輸出到 output/reports/
-docker compose run --rm dev uv run pytest -m "not slow"  # 略過需要載入模型的慢速測試
+docker compose run --rm dev uv run pytest -m "not slow"  # 略過需要載入模型的慢速測試（-m "not gpu" 略過需要 GPU 的測試）
 ```
 
 - 專案資料夾掛載在容器的 `/workspace`，以 UID 1000 執行，產生的檔案屬於主機使用者。

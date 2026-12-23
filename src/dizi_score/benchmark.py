@@ -3,6 +3,7 @@
     python -m dizi_score.benchmark human-ceiling   # 標記者 2 對標記者 1：人類一致程度的上限
     python -m dizi_score.benchmark basic-pitch     # Basic Pitch 對兩位標記者
     python -m dizi_score.benchmark pyin            # pYIN（f0 曲線經切音）對兩位標記者
+    python -m dizi_score.benchmark crepe           # CREPE（GPU，f0 曲線經切音）對兩位標記者
     python -m dizi_score.benchmark all             # 人類上限與所有辨識方法放在同一份報告
 
 報告寫到 output/reports/；各方法的辨識結果另存到 output/transcriptions/<方法>/，供診斷。
@@ -77,8 +78,14 @@ def _pyin() -> Transcriber:
     return PyinTranscriber()
 
 
+def _crepe() -> Transcriber:
+    from dizi_score.transcribers.crepe import CrepeTranscriber  # 載入 PyTorch，使用 GPU
+
+    return CrepeTranscriber()
+
+
 # 報告名稱 → 建立辨識方法的函式（延後匯入，跑人類上限時不必載入模型）
-TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {"basic-pitch": _basic_pitch, "pyin": _pyin}
+TRANSCRIBERS: dict[str, Callable[[], Transcriber]] = {"basic-pitch": _basic_pitch, "pyin": _pyin, "crepe": _crepe}
 
 
 def _run_named(name: str, root: Path) -> list[TrackResult]:
